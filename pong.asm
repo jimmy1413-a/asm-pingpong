@@ -1,6 +1,6 @@
 ; =========================================================
-; PONG RETRO v2.0 - MASM/DOSBox
-; Paletas estilo clásico, Game Over centrado, 100% alineado
+; PONG RETRO v2.1 - MASM/DOSBox
+; Línea central 100% CENTRADA + Marcadores con ":", TODO CORREGIDO
 ; =========================================================
 
 .MODEL SMALL
@@ -22,20 +22,19 @@
     game_over DB 0
     game_mode DB 0
     
-    ; Mensajes (solo ASCII estándar)
-    title_msg DB 'P I N G  P O N G   R E T R O', '$'
-    player1_msg DB 'JUGADOR 1', '$'      ; Sin ":" para unir mejor
-    player2_msg DB 'JUGADOR 2', '$'
-    ia_msg DB 'I.A. DIFICIL', '$'
+    ; Mensajes CON DOS PUNTOS Y ESPACIO:
+    player1_msg DB 'JUGADOR 1: ', '$'   ; ← FORMATO "JUGADOR 1: "
+    player2_msg DB 'JUGADOR 2: ', '$'   ; ← FORMATO "JUGADOR 2: "
+    ia_msg DB 'I.A. DIFICIL: ', '$'     ; ← FORMATO "I.A. DIFICIL: "
     vs_msg DB '    V S    ', '$'
     game_over_msg DB 'G A M E   O V E R', '$'
-    winner_msg DB 'GANADOR: ', '$'        ; Espacio después de los ":"
+    winner_msg DB 'GANADOR: ', '$'
     play_again_msg DB 'JUGAR OTRA? (S/N): ', '$'
     press_key_msg DB 'Usa 1, 2 o 3 para seleccionar', '$'
     
     ; ===== MENÚ PRINCIPAL (40 chars EXACTOS) =====
     menu_top DB '+--------------------------------------+', '$'
-    menu_title DB '|           PONG RETRO v2.0            |', '$'
+    menu_title DB '|           PONG RETRO v2.1            |', '$'
     menu_line DB '|  ----------------------------------  |', '$'
     menu_option1 DB '|   1 o DOS JUGADORES                  |', '$'
     menu_option2 DB '|   2 o VS IA (DIFICIL)                |', '$'
@@ -57,7 +56,7 @@
     
     VS_X EQU 35        ; Para centrar VS entre marcadores
     
-    CENTER_LINE EQU 40 ; Columna exacta del centro
+    CENTER_LINE EQU 40 ; ← CENTRO EXACTO: 80 columnas / 2
 
 .CODE
 MAIN PROC
@@ -228,16 +227,19 @@ draw_bottom:
     INC DL
     LOOP draw_bottom
     
-    ; Línea central VERTICAL PERFECTAMENTE CENTRADA
+    ; =========================================================
+    ; LÍNEA CENTRAL 100% CENTRADA - CORREGIDA DEFINITIVAMENTE
+    ; =========================================================
     MOV DH, 1
-    MOV DL, CENTER_LINE 
     MOV CX, 23
 draw_center:
+    ; RESTAURAR DL en CADA ITERACIÓN para evitar desplazamiento
+    MOV DL, CENTER_LINE    ; ← COLUMNA 40 EXACTA SIEMPRE
     MOV AH, 02H
     MOV BH, 0
     INT 10H
     
-    ; Patrón punteado
+    ; Patrón punteado: | en filas impares, espacio en pares
     TEST DH, 1
     JZ skip_dot
     MOV AH, 02H
@@ -256,7 +258,7 @@ next_center:
 DRAW_BORDERS ENDP
 
 DRAW_SCORES PROC
-    ; JUGADOR 1 (IZQUIERDA)
+    ; JUGADOR 1 (IZQUIERDA) - CON ": "
     MOV AH, 02H
     MOV BH, 0
     MOV DH, 0
@@ -279,10 +281,10 @@ DRAW_SCORES PROC
     MOV AH, 09H
     INT 21H
     
-    ; JUGADOR 2/IA (DERECHA)
+    ; JUGADOR 2/IA (DERECHA) - CON ": "
     MOV AH, 02H
     MOV DH, 0
-    MOV DL, 65
+    MOV DL, 65    ; Posición ajustada para texto largo
     INT 10H
     
     MOV AL, game_mode
@@ -310,7 +312,7 @@ DRAW_SCORES ENDP
 ; PALETAS ESTILO CLÁSICO - LÍNEA VERTICAL DELGADA
 ; =========================================================
 DRAW_PADDLES PROC
-    ; Paleta izquierda (X=2) - LÍNEA VERTICAL DELGADA
+    ; Paleta izquierda (X=2)
     MOV CL, paddle_height
     MOV DL, paddle1_y
 draw_paddle1:
@@ -320,13 +322,13 @@ draw_paddle1:
     MOV BH, 0
     INT 10H
     MOV AH, 02H
-    MOV DL, 179    ; │ - LÍNEA VERTICAL DELGADA ESTILO PONG
+    MOV DL, 179    ; │ - LÍNEA VERTICAL DELGADA
     INT 21H
     INC DH
     MOV DL, DH
     LOOP draw_paddle1
     
-    ; Paleta derecha (X=77) - LÍNEA VERTICAL DELGADA
+    ; Paleta derecha (X=77)
     MOV CL, paddle_height
     MOV DL, paddle2_y
 draw_paddle2:
@@ -336,7 +338,7 @@ draw_paddle2:
     MOV BH, 0
     INT 10H
     MOV AH, 02H
-    MOV DL, 179    ; │ - LÍNEA VERTICAL DELGADA ESTILO PONG
+    MOV DL, 179    ; │ - LÍNEA VERTICAL DELGADA
     INT 21H
     INC DH
     MOV DL, DH
@@ -589,8 +591,6 @@ SHOW_GAME_OVER PROC
     DRAW_LINE GO_Y+3, GO_X, OFFSET go_empty
     
     ; =============== MENSAJE DE GANADOR CENTRADO ================
-    ; Calculamos posición basada en el ganador para que TODO el texto quede centrado
-    
     CMP score1, 5
     JE player1_wins_cent
     
@@ -600,7 +600,7 @@ SHOW_GAME_OVER PROC
     JMP player2_wins_cent
 
 player1_wins_cent:
-    ; "GANADOR: JUGADOR 1" = 9 + 1 + 9 = 19 chars → (40-19)/2 = 10.5 → 10
+    ; "GANADOR: JUGADOR 1" = 19 chars → (40-19)/2 = 10.5 → 10
     DRAW_LINE GO_Y+4, GO_X+10, OFFSET winner_msg
     MOV AH, 02H
     MOV DH, GO_Y+4
@@ -624,7 +624,7 @@ player2_wins_cent:
     JMP show_play_prompt
 
 ia_wins_cent:
-    ; "GANADOR: I.A. DIFICIL" = 9 + 1 + 13 = 23 chars → (40-23)/2 = 8.5 → 8
+    ; "GANADOR: I.A. DIFICIL" = 23 chars → (40-23)/2 = 8.5 → 8
     DRAW_LINE GO_Y+4, GO_X+8, OFFSET winner_msg
     MOV AH, 02H
     MOV DH, GO_Y+4
